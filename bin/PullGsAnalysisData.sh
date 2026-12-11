@@ -294,7 +294,7 @@ then
 
 			if [[ -e "${JOB_CONTROLE_FILE_BASE}.finished" ]]
 			then
-				log4Bash 'INFO' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "${gsBatch} already processed, no need to transfer the data again."
+				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "${gsBatch} already processed, no need to transfer the data again."
 				continue
 			else
 				#
@@ -307,48 +307,13 @@ then
 					if [[ "${checkIfAnalysisFolderExists}" == *"${analysisFolder}"* ]]
 					then
 						gsBatchUploadCompleted='true'
-						if [[ ! -f "${controlFileBase}.${SCRIPT_NAME}.uploadTiming" ]]
-						then
-							log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "This data was pushed at once without the execution of this script, uploadtime cannot be specified. Will put same start and end"
-							# shellcheck disable=SC2174
-							mkdir -m 2770 -p "${TMP_ROOT_DIR}/logs/${gsBatch}/"
-							echo -e "start upload\t$(date "+%Y/%m/%d %H:%M:%S")" > "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-							echo -e "finish upload\t$(date "+%Y/%m/%d %H:%M:%S")" >> "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-							echo -e "duration\t0h:0m:0s" >> "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-						elif grep -q 'duration' "${controlFileBase}.${SCRIPT_NAME}.uploadTiming" 2>/dev/null
-						then
-							log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "already created uploadTiming"
-						else
-							echo -e "finish upload\t$(date "+%Y/%m/%d %H:%M:%S")" >> "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-							starttimeU=$(head -1 "${controlFileBase}.${SCRIPT_NAME}.uploadTiming" | awk 'BEGIN {FS="\t"}{print $2}')
-							startEpochU=$(date -d "${starttimeU}" +%s 2>/dev/null)
-							endtimeU=$(head -2 "${controlFileBase}.${SCRIPT_NAME}.uploadTiming" | tail -1 | awk 'BEGIN {FS="\t"}{print $2}')
-							endEpochU=$(date -d "${endtimeU}" +%s 2>/dev/null)
-							durationSecU=$((endEpochU - startEpochU))
-							hoursU=$((durationSecU / 3600))
-							minutesU=$(( (durationSecU % 3600) / 60 ))
-							secondsU=$((durationSecU % 60))
-							durationU="${hoursU}h:${minutesU}m:${secondsU}s"
-							echo -e "duration\t${durationU}" >> "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-						fi
-						rsync -e 'ssh -p 443' "${HOSTNAME_DATA_STAGING}::${GENOMESCAN_HOME_DIR}/${gsBatch}/${analysisFolder}/" 
+						rsync -e 'ssh -p 443' "${HOSTNAME_DATA_STAGING}::${GENOMESCAN_HOME_DIR}/${gsBatch}/${analysisFolder}/"
 					else
 						log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "There is no Analysis folder, skipping"
 						continue
 					fi
 				else
 					log4Bash 'WARN' "${LINENO}" "${FUNCNAME:-main}" '0' "${GENOMESCAN_HOME_DIR}/${gsBatch}/${gsBatch}.finished does not exist"
-					if [[ ! -e "${controlFileBase}.${SCRIPT_NAME}.uploadingStarted" ]]
-					then
-						if rsync -e 'ssh -p 443' "${HOSTNAME_DATA_STAGING}::${GENOMESCAN_HOME_DIR}/${gsBatch}/Analysis/" 2>/dev/null
-						then
-							log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Data transfer is started"
-							logDir="${TMP_ROOT_DIR}/logs/${gsBatch}/"
-							# shellcheck disable=SC2174
-							mkdir -m 2770 -p "${logDir}"
-							echo -e "start upload\t$(date "+%Y/%m/%d %H:%M:%S")" > "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
-						fi
-					fi
 					continue
 				fi
 				

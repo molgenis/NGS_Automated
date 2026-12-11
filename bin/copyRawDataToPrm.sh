@@ -617,27 +617,24 @@ else
 			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "${DATA_MANAGER}@${sourceServerFQDN}:${TMP_ROOT_DIR}/logs/${filePrefix}/${RAWDATAPROCESSINGFINISHED} absent."
 			continue
 		fi
+
+		if [[ -e "${JOB_CONTROLE_FILE_BASE}.finished" ]]
+		then
+			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "Skipping already processed run ${filePrefix}."
+			continue
+		else
+			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "Processing run ${filePrefix} ..."
+		fi
+
+		#
+		# Let's start.
+		#
+
 		# shellcheck disable=SC2174
 		mkdir -m 2770 -p "${PRM_ROOT_DIR}/logs/"
 		# shellcheck disable=SC2174
 		mkdir -m 2770 -p "${PRM_ROOT_DIR}/logs/${filePrefix}/"
-		if [[ -e "${JOB_CONTROLE_FILE_BASE}.finished" ]]
-		then
-			log4Bash 'INFO' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "Skipping already processed run ${filePrefix}."
-			continue
-		else
-			log4Bash 'INFO' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "Processing run ${filePrefix} ..."
-		fi
-		#
-		# Update the column processData (in the overview entity) from the previous step:
-		# When data is ready for this step, the previous step must have been completed succesfully.
-		# (This is redundant if track and trace worked in the previous step,
-		# but catches cases where data was produced correctly, but track and trace failed.)
-		#
-		printf "finished" > "${JOB_CONTROLE_FILE_BASE}.trace_putFromFile_setProcessRawData.csv"
-		#
-		# Let's start.
-		#
+
 		printf '' > "${JOB_CONTROLE_FILE_BASE}.started"
 		# shellcheck disable=SC2174
 		mkdir -m 2750 -p "${PRM_ROOT_DIR}/Samplesheets/"
