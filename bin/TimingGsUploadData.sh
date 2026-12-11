@@ -43,14 +43,13 @@ function showHelp() {
 	#
 	cat <<EOH
 ===============================================================================================================
-Script to pull data from a Data Staging (DS) server.
+Script to time the data transfer from Genomescan to transfer server.
 
 Usage:
 	$(basename "${0}") OPTIONS
 Options:
 	-h	Show this help.
 	-g	Group.
-	-t	overruling which tmpdir to use (default: tmp1X)
 	-l	Log level.
 		Must be one of TRACE, DEBUG, INFO (default), WARN, ERROR or FATAL.
 
@@ -85,9 +84,6 @@ do
 			;;
 		g)
 			group="${OPTARG}"
-			;;
-		t)
-			overrulingTMP_LFS="${OPTARG}"
 			;;
 		l)
 			l4b_log_level="${OPTARG^^}"
@@ -143,17 +139,6 @@ do
 	fi
 done
 
-
-if [[ -n "${overrulingTMP_LFS:-}" ]]
-then
-	TMP_LFS="${overrulingTMP_LFS}"
-	# shellcheck disable=SC1091
-	source "${CFG_DIR}/sharedConfig.cfg"
-	log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "TMP_LFS= ${TMP_LFS}"
-	log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "TMP_ROOT_DIR= ${TMP_ROOT_DIR}"
-fi
-
-
 #
 # Make sure to use an account for cron jobs and *without* write access to prm storage.
 #
@@ -180,13 +165,7 @@ log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME:-main}" '0' "Log files will be written 
 # Note: this script will only create a *.failed using the log4Bash() function from lib/sharedFunctions.sh.
 #
 
-#
-# To make sure a *.finished file is not rsynced before a corresponding data upload is complete, we
-# * first rsync everything, but with an exclude pattern for '*.finished' and
-# * then do a second rsync for only '*.finished' files.
-#
 # shellcheck disable=SC2153
-log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Pulling data from data staging server ${HOSTNAME_DATA_STAGING} using rsync to /groups/${GROUP}/${TMP_LFS}/ ..."
 declare -a gsBatchesSourceServer
 
 ##
