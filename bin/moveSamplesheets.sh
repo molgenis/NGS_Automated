@@ -47,7 +47,7 @@ function showHelp() {
 	#
 	cat <<EOH
 ===============================================================================================================
-	Script to check samplesheets and move them to another location, potentially on another server.
+	Script to move samplesheets to another location, potentially on another server.
 
 Usage:
 	$(basename "${0}") OPTIONS
