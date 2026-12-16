@@ -239,11 +239,11 @@ then
 					then
 						if rsync -q -e 'ssh -p 443' "${HOSTNAME_DATA_STAGING}::${GENOMESCAN_HOME_DIR}/${gsBatch}/Analysis/" 2>/dev/null
 						then
-							printf '' > "${JOB_CONTROLE_FILE_BASE}.started"
-							log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Data transfer is started"
 							logDir="${TMP_ROOT_DIR}/logs/${gsBatch}/"
 							# shellcheck disable=SC2174
 							mkdir -m 2770 -p "${logDir}"
+							printf '' > "${JOB_CONTROLE_FILE_BASE}.started"
+							log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Data transfer is started"
 							echo -e "start upload\t$(date "+%Y/%m/%d %H:%M:%S")" > "${controlFileBase}.${SCRIPT_NAME}.uploadTiming"
 						fi
 					fi
