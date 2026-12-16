@@ -187,121 +187,58 @@ log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME:-main}" '0' "Log files will be written 
 #
 
 samplesheetsFolder="${DAT_ROOT_DIR}/samplesheets/"
-sampleType='DNA'
+
 #
 # Find samplesheets.
 #
-
 readarray -t samplesheetsChecked < <(find "${samplesheetsFolder}" -maxdepth 1 -mindepth 1 -type f -name "*.${SAMPLESHEET_EXT}")
 if [[ "${#samplesheetsChecked[@]}" -eq '0' ]]
 then
-	log4Bash 'INFO' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "No samplesheets found in ${samplesheetsFolder}."
+	log4Bash 'TRACE' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "No samplesheets found in ${samplesheetsFolder}."
 	trap - EXIT
 	exit 0
 fi
 
 for samplesheetChecked in "${samplesheetsChecked[@]}"
 do
-	# if samplesheets[@] is empty this means that the samplesheet is coming from a different machine, so we need logDir and${JOB_CONTROLE_FILE_BASE}.started file
+
 	sampleSheetName=$(basename "${samplesheetChecked%.*}")
 	logDir="${DAT_ROOT_DIR}/logs/${sampleSheetName}/"
 	# shellcheck disable=SC2174
 	mkdir -m 2770 -p "${logDir}"
 	export JOB_CONTROLE_FILE_BASE="${logDir}/${sampleSheetName}.${SCRIPT_NAME}"
 	
-	declare -a _sampleSheetColumnNames=()
-	declare -A _sampleSheetColumnOffsets=()
-
-	IFS="${SAMPLESHEET_SEP}" read -r -a _sampleSheetColumnNames <<< "$(head -1 "${samplesheetChecked}")"
+	if [[ -e "${JOB_CONTROLE_FILE_BASE}.finished" ]] 
+	then
+		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "Skipping already processed batch ${samplesheet}."
+		continue
+	fi
 	
-	for (( _offset = 0 ; _offset < ${#_sampleSheetColumnNames[@]} ; _offset++ ))
-	do
-		_sampleSheetColumnOffsets["${_sampleSheetColumnNames[${_offset}]}"]="${_offset}"
-	done
-
-	firstStepOfPipeline="${REPLACEDPIPELINECOLUMN%%+*}"
-	projectSamplesheet='false'
-	if [[ -n "${_sampleSheetColumnOffsets["SentrixBarcode_A"]+isset}" ]] 
-	then
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "This is a GAP samplesheet. There is no samplesheetCheck at this moment."
-		projectSamplesheet="false"
-	elif [[ "${samplesheetChecked}" == *"GS_"* ]]
-	then
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "${samplesheetChecked} > This is a GS samplesheet. No samplesheetCheck (yet).. A lot of required columns for in house are not required for GS"
-		projectSamplesheet="true"
-	elif [[ "${group}" == "patho" ]]
-	then
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "This is a Patho samplesheet. There is no need for samplesheetCheck."
-		projectSamplesheet="false"
-	else
-	# We want to check whether the samplesheet is a project samplesheet or a rawdata samplesheet
-		if checkSampleSheet.py --input "${samplesheetChecked}" --log "${samplesheetChecked}.log"
-		then
-			log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Checking if samplesheet is project samplesheet"
-			check=$(cat "${samplesheetChecked}.log")
-			if [[ "${check}" == *'projectSamplesheet'* ]]
-			then
-				projectSamplesheet="true"
-			fi
-		fi
-	fi
-
-	if [[ -n "${_sampleSheetColumnOffsets["build"]+isset}" ]] 
-	then
-		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "Build column present"
-	else
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Build column is missing in the header, will add a build column with 'GRCh37' values."
-		awk '{if (NR ==1){print $0",build"}else{print $0",GRCh37"}}' "${samplesheetChecked}" > "${samplesheetChecked}.build"
-		mv "${samplesheetChecked}.build" "${samplesheetChecked}"
-	fi
-	#
-	# When samplesheet is GENOMESCAN the samplesheet has to go to the Samplesheets root folder (no bucket)
-	#
-	pipelineRNA='false'
-	if [[ "${projectSamplesheet}" == "true" ]]
-	then
-		if [[ "${REPLACEDPIPELINECOLUMN}" == *"DRAGEN"* ]]
-		then
-			firstStepOfPipeline=''
-			log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is a DRAGEN project samplesheet, the first step of the pipeline will be set to an empty string (samplesheet will be put in correct bucket in a later stage of the pipeline)."
-			_sampleTypeFieldIndex=$((${_sampleSheetColumnOffsets['sampleType']} + 1))
-			## In future this valueInSamplesheet will be replaced by DARWIN to the real value.
-			readarray -t valueInSamplesheetSampleType < <(tail -n +2 "${samplesheetChecked}" | cut -d "${SAMPLESHEET_SEP}" -f "${_sampleTypeFieldIndex}" | sort | uniq )
-			if [[ "${valueInSamplesheetSampleType[0]}" == "RNA" ]]
-			then
-				pipelineRNA='true'
-			fi
-		else
-			if [[ -n "${_sampleSheetColumnOffsets['sampleType']+isset}" ]] 
-			then
-				_sampleTypeFieldIndex=$((${_sampleSheetColumnOffsets['sampleType']} + 1))
-				## In future this valueInSamplesheet will be replaced by DARWIN to the real value.
-				readarray -t valueInSamplesheetSampleType < <(tail -n +2 "${samplesheetChecked}" | cut -d "${SAMPLESHEET_SEP}" -f "${_sampleTypeFieldIndex}" | sort | uniq )
-				if [[ "${valueInSamplesheetSampleType[0]}" == "RNA" ]]
-				then
-					sampleType="${valueInSamplesheetSampleType[0]}"
-					REPLACEDPIPELINECOLUMN="${REPLACEDPIPELINECOLUMN}_${sampleType}"
-					firstStepOfPipeline="NGS_${sampleType}"
-					
-				else
-					sampleType="${valueInSamplesheetSampleType[0]}"
-					firstStepOfPipeline="POST_DRAGEN"
-				fi
-			else
-				firstStepOfPipeline="POST_DRAGEN"
-			fi
-				log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is a project samplesheet (no demultiplexing); firstStepOfPipeline was set to ${firstStepOfPipeline}."
-		fi
-	fi
+	printf '' > "${JOB_CONTROLE_FILE_BASE}.started"
+	
 	declare -a lfs_dirs=()
-	if [[ "${pipelineRNA}" == "true" ]]
+	lfs_dirs=("${TMP_LFS}")
+	
+	if [[ "${GROUP}" == "umcg-labgnkbh" ]]
 	then
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "This is RNA data, will push samplesheet to ${TMP_LFS} and ${SCR_LFS}"
-		lfs_dirs=("${TMP_LFS}" "${SCR_LFS}")
-
+		firstStepOfPipeline="DRAGEN"
+		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is a labgnkbh samplesheet"
+	elif [[ "${samplesheetChecked}" =~ ^[0-9]+_[a-zA-Z0-9]+_[0-9]{4}_[a-zA-Z0-9]+\.csv$ ]]
+	then
+		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an inhouse samplesheet" 
+		firstStepOfPipeline="DRAGEN"
+	elif [[ "${samplesheetChecked}" == "GS_"* ]]
+	then
+		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is GS samplesheet"
+		firstStepOfPipeline=''
+		if [[ "${samplesheetChecked}" == *"RNA"* ]]
+		then
+			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet, will push samplesheet to ${TMP_LFS} and ${SCR_LFS}"
+			lfs_dirs=("${TMP_LFS}" "${SCR_LFS}")
+		fi
 	else
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "push samplesheet to ${TMP_LFS}"
-		lfs_dirs=("${TMP_LFS}")
+		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an inhouse project samplesheet"
+		firstStepOfPipeline="POST_DRAGEN"
 	fi
 
 	for lfs_dir in "${lfs_dirs[@]}"
