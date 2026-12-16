@@ -330,7 +330,7 @@ then
 					rm -f "${JOB_CONTROLE_FILE_BASE}.failed"
 					log4Bash 'INFO' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "Finished rsyncing batch ${gsBatch}."
 					rsyncLogFile=${logDir}/rsync-from-${HOSTNAME_DATA_STAGING%%.*}.log
-					numberOfSamples=$(grep -c 'hard-filtered.vcf.gz.tbi' "${rsyncLogFile}")
+					numberOfSamples=$(find "${TMP_ROOT_DIR}/${gsBatch}/Analysis" -mindepth 1 -maxdepth 1 -type d -print0 | grep -zc .)
 					#
 					# starttime
 					startdateT=$(head -1 "${rsyncLogFile}" | awk 'BEGIN {FS=" "}{print $1}')
