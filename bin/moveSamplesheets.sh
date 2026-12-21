@@ -243,19 +243,39 @@ do
 
 	for lfs_dir in "${lfs_dirs[@]}"
 	do
-		# shellcheck disable=SC2153
-		samplesheetDestination="${HOSTNAME_TMP}:/groups/${GROUP}/${lfs_dir}/Samplesheets/${firstStepOfPipeline}/"
-		#
-		# Move samplesheets with rsync
-		#
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Pushing samplesheet ${samplesheetChecked} using rsync to ${samplesheetDestination} ..."
-		log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "See ${logDir}/rsync.log for details ..."
+		tries=1
+		connected='false'
+		while [[ "${tries}" -le 3 ]]
+		do 
+			if ssh -q -o BatchMode=yes -o ConnectTimeout=10 "${HOSTNAME_TMP}" exit 0
+			then
+				samplesheetDestination="${HOSTNAME_TMP}:/groups/${GROUP}/${lfs_dir}/Samplesheets/${firstStepOfPipeline}/"
+				connected=true
+				#
+				# Move samplesheets with rsync
+				#
+				log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Pushing samplesheet ${samplesheetChecked} using rsync to ${samplesheetDestination} ..."
+				log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "See ${logDir}/rsync.log for details ..."
 
-			/usr/bin/rsync -vt \
-			--log-file="${logDir}/rsync.log" \
-			"${samplesheetChecked}" \
-			"${samplesheetDestination}" \
-			>> "${JOB_CONTROLE_FILE_BASE}.started" || exit 1
+				/usr/bin/rsync -vt \
+				--log-file="${logDir}/rsync.log" \
+				"${samplesheetChecked}" \
+				"${samplesheetDestination}" \
+				>> "${JOB_CONTROLE_FILE_BASE}.started" || {
+					log4Bash 'INFO' "${LINENO}" "${FUNCNAME:-main}" '0' "Rsyncing the samplesheet to ${samplesheetDestination} is not working"
+					exit 1
+					}
+				break
+			else
+				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "Connection to ${HOSTNAME_TMP} is not working; try ${tries} out of 3"
+			fi
+			tries=$((tries+1))
+		done
+		if [[ "${connected}" == 'false'	]]
+		then
+			log4Bash 'ERROR' "${LINENO}" "${FUNCNAME:-main}" '1' "Failed to connect to ${HOSTNAME_TMP} after 3 attempts"
+			exit 1
+		fi
 	done
 	rm -fv "${samplesheetChecked}"
 	mv -v "${JOB_CONTROLE_FILE_BASE}."{started,finished}
