@@ -244,8 +244,8 @@ else
 			check='false'
 			if [[ "${samplesheet}" == *"RNA"* ]]
 			then
-				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet, will push samplesheet to ${TMP_LFS} and ${SCR_LFS}"
-				lfs_dirs=("${TMP_LFS}" "${SCR_LFS}")
+				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet"
+				REPLACEDPIPELINECOLUMN="DRAGEN+NGS_RNA"
 			fi
 		else
 			check='false'
