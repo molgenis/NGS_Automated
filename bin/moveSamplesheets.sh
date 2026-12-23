@@ -231,7 +231,7 @@ do
 	then
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is GS samplesheet"
 		firstStepOfPipeline=''
-		if [[ "${samplesheetChecked}" == *"RNA"* ]]
+		if [[ "${samplesheetChecked}" == *"-RNA_"* ]]
 		then
 			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet, will push samplesheet to ${TMP_LFS} and ${SCR_LFS}"
 			lfs_dirs=("${TMP_LFS}" "${SCR_LFS}")
@@ -268,6 +268,7 @@ do
 				break
 			else
 				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "Connection to ${HOSTNAME_TMP} is not working; try ${tries} out of 3"
+				sleep 10
 			fi
 			tries=$((tries+1))
 		done
