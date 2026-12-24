@@ -242,7 +242,7 @@ else
 			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is GS samplesheet"
 			REPLACEDPIPELINECOLUMN="DRAGEN+POST_DRAGEN"
 			check='false'
-			if [[ "${samplesheet}" == *"RNA"* ]]
+			if [[ "${samplesheet}" == *"-RNA_"* ]]
 			then
 				log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet"
 				REPLACEDPIPELINECOLUMN="DRAGEN+NGS_RNA"
