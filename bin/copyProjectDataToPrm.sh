@@ -223,7 +223,8 @@ function sanityCheck() {
 			"Started verification of checksums by using checksums from ${PRM_ROOT_DIR}/projects/${_project}/${_run}.md5."
 		cd "${PRM_ROOT_DIR}/projects/${_project}/"
 		module load "${HASHIT_VERSION}" || log4Bash 'FATAL' "${LINENO}" "${FUNCNAME:-main}" "${?}" 'Failed to load hashit module.'
-		if hashit -vv --allow-new -a "${_run}.md5" > "${_run}.md5.log" 2>&1
+		rm -f "${_run}.md5.log"
+		if hashit -vv -a "${_run}.md5" > "${_run}.md5.log" 2>&1
 		then
 			if [[ "${_sampleType}" == 'GAP' ]]
 			then
