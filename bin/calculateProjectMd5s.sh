@@ -131,7 +131,7 @@ function calculateMd5() {
 	if find "${_run}/" -name "*.bam.md5" -print -quit 2>/dev/null | read -r
 	then	
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "running md5deep without recalculating the checksums of the bam"
-		hashit $(find "${_run}/" ! -name "*.bam") -f sum --hash md5 --overwrite -o "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
+		find "${_run}" -type f ! -name "*.bam" -print0 | xargs -0 -I {} hashit {} -f sum --hash md5 >> "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
 				|| {
 					log4Bash 'ERROR' "${LINENO}" "${FUNCNAME:-main}" "${?}" \
 						"Checksum verification failed. See ${JOB_CONTROLE_FILE_BASE}.failed for details." \
