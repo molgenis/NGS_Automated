@@ -1,107 +1,92 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 import argparse
-import os
 import csv
+import os
 import sys
-import re
-from collections import defaultdict
-from os.path import basename
-parser = argparse.ArgumentParser(description='Process commandline opts.')
-parser.add_argument("--input")
-parser.add_argument("--log")
-args = parser.parse_args()
 
-columns = defaultdict(list)
-f = open(args.input, 'r') # opens the samplesheet file.
-print("INFO: input = " + args.input)
-reader = csv.DictReader(f)  # creates the reader object.
-inputFileName=(basename(args.input))
-inputFileNameBase = re.sub('\..*$', '', inputFileName)
+def parse_args():
+    parser = argparse.ArgumentParser(description='Process commandline opts.')
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--log", required=True)
+    return parser.parse_args()
 
-#
-# Parse meta-data from the filename. 
-#
-inputFileNameComponents = inputFileNameBase.split('_')
-rawdataSamplesheet=False
-if len(inputFileNameComponents) > 3:
-	sequencingStartDate = inputFileNameComponents[0]
-	rawdataSamplesheet=True
-	sequencer= inputFileNameComponents[1]
-	run = inputFileNameComponents[2]
-	flowcell = inputFileNameComponents[3]
+def main():
+    args = parse_args()
+    print(f"INFO: input = {args.input}")
+    print(f"INFO: log   = {args.log}")
 
-	if len(inputFileNameComponents) > 4:
-		for i in range(4,len(inputFileNameComponents)):
-			flowcell+="_"+ str(inputFileNameComponents[i])
-	
-w = open(args.log, 'w')
-print("INFO: log   = " + args.log)
-sanityCheckOk=True
-alreadyErrored=False
-hasRows = False
-listOfErrors=[]
+    filename_base = os.path.splitext(os.path.basename(args.input))[0]
+    parts = filename_base.split('_', 3)
 
-#
-# Iterate over the rows of the file.
-#
-for number, row in enumerate(reader,1):
-	hasRows = True
-	#
-	# Check if the required columns are present.
-	#
-	for columnName in ('externalSampleID','project','sequencer','sequencingStartDate','flowcell','run','flowcell','lane','seqType','capturingKit','barcode','barcodeType'):
-		if columnName not in row.keys():
-			sanityCheckOk=False
-			if not alreadyErrored:
-				listOfErrors.append('ERROR: Required column is missing (or has a trailing space): ' + columnName + '.')
-				alreadyErrored=True
-		else:
-			if row[columnName] == "":
-				sanityCheckOk=False
-				if columnName in ('capturingKit','barcode','barcodeType'):
-					listOfErrors.append('ERROR on line ' + str(number) + ': Variable ' + columnName + ' is empty! Please fill in "None" (to make sure it is not missing).')
-				else:
-					listOfErrors.append('ERROR on line ' + str(number) + ': Variable ' + columnName + ' is empty!')
+    is_rawdata = len(parts) == 4
+    expected_meta = {}
+    if is_rawdata:
+        expected_meta = {
+            'sequencingStartDate': parts[0],
+            'sequencer': parts[1],
+            'run': parts[2],
+            'flowcell': parts[3],
+        }
 
-	if not sanityCheckOk:
-		print('\n'.join(listOfErrors))
-		w.write('\n'.join(listOfErrors))
-		w.close()
-		sys.exit(1)
-	#
-	# Check if the data inside the file matches the expected filename.
-	#
-	if rawdataSamplesheet == True:
-		if row['sequencer'] != sequencer and 'sequencer' in row.keys():
-			sanityCheckOk=False
-			listOfErrors.append('ERROR on line ' + str(number) + ': sequencer value in samplesheet (' + row['sequencer'] + ') does not match sequencer in filename (' + sequencer + ').')
-			if row['sequencingStartDate'] != sequencingStartDate and 'sequencingStartDate' in row.keys():
-				sanityCheckOk=False
-				listOfErrors.append('ERROR on line ' + str(number) + ': sequencingStartDate value in samplesheet (' + row['sequencingStartDate'] + ') does not match sequencingStartDate in filename (' + sequencingStartDate + ').')
-				if row['run'] != run  and 'run' in row.keys():
-					sanityCheckOk=False
-					listOfErrors.append('ERROR on line ' + str(number) + ': run value in samplesheet (' + row['run'] + ') does not match run in filename (' + run + ').')
-					if row['flowcell'] != flowcell and 'flowcell' in row.keys():
-						sanityCheckOk=False
-						listOfErrors.append('ERROR on line ' + str(number) + ': flowcell value in samplesheet ' + row['flowcell'] + ' does not match flowcell in filename (' + flowcell + ').')
+    required_cols = [
+        'externalSampleID', 'project', 'sequencer', 'sequencingStartDate',
+        'flowcell', 'run', 'lane', 'seqType', 'capturingKit', 'barcode', 'barcodeType'
+    ]
+    none_allowed_cols = {'capturingKit', 'barcode', 'barcodeType'}
+    no_space_cols = ['sequencingStartDate', 'flowcell', 'run', 'sequencer']
 
-f.close()
+    errors = []
+    has_rows = False
 
-if not hasRows:
-	sanityCheckOk=False
-	print("File is empty?!")
-	listOfErrors.append("File is empty?!")
+    with open(args.input, 'r', newline='') as f:
+        reader = csv.DictReader(f)
+        
+        fieldnames = reader.fieldnames or []
+        missing_cols = [col for col in required_cols if col not in fieldnames]
+        if missing_cols:
+            for col in missing_cols:
+                errors.append(f"ERROR: Required column is missing (or has a trailing space): {col}.")
+        else:
+            for line_num, row in enumerate(reader, start=1):
+                has_rows = True
 
-if sanityCheckOk:
-	w.write("OKAY")
-	if rawdataSamplesheet == False:
-		w.write("projectSamplesheet")
-	w.close()
-	sys.exit(0)
-else:
-	print('\n'.join(listOfErrors))
-	w.write('\n'.join(listOfErrors))
-	w.close()
-	sys.exit(1)
+                # Check empty values
+                for col in required_cols:
+                    if row[col] == "":
+                        if col in none_allowed_cols:
+                            errors.append(f'ERROR on line {line_num}: Variable {col} is empty! Please fill in "None" (to make sure it is not missing).')
+                        else:
+                            errors.append(f'ERROR on line {line_num}: Variable {col} is empty!')
 
+                # Check if there are spaces
+                for col in no_space_cols:
+                    if ' ' in row[col]:
+                        errors.append(f"ERROR on line {line_num}: Variable {col} ('{row[col]}') contains spaces!")
+
+                # Check if metadata matches filename
+                if is_rawdata:
+                    for col, expected_val in expected_meta.items():
+                        if row[col] != expected_val:
+                            errors.append(
+                                f"ERROR on line {line_num}: {col} value in samplesheet ({row[col]}) "
+                                f"does not match {col} in filename ({expected_val})."
+                            )
+
+    if not has_rows and not missing_cols:
+        errors.append("File is empty?!")
+
+    with open(args.log, 'w') as w:
+        if not errors:
+            w.write("OKAY")
+            if not is_rawdata:
+                w.write("projectSamplesheet")
+            sys.exit(0)
+        else:
+            error_msg = '\n'.join(errors)
+            print(error_msg)
+            w.write(error_msg)
+            sys.exit(1)
+
+if __name__ == "__main__":
+    main()

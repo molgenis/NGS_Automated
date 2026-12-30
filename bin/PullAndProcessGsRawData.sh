@@ -524,9 +524,16 @@ function renameFastQs() {
 	#
 	# N.B.: batch may contain FastQ files from more than one flowcell / sequence run!
 	#
+	if [[ "${_batch}" == *_A || "${_batch}" == *_B ]]
+	then
+		originalBatch="${_batch%%_*}"
+	else
+		originalBatch="${_batch}"
+	fi
+
 	renameFastQs.bash \
 		-s "${_sequencingStartDate}" \
-		-f "${_batchDir}/"'*_'"${_batch}"'-*.fastq.gz' \
+		-f "${_batchDir}/"'*_'"${originalBatch}"'-*.fastq.gz' \
 		>> "${_controlFileBaseForFunction}.started" 2>&1 \
 	|| {
 		log4Bash 'ERROR' "${LINENO}" "${FUNCNAME[0]:-main}" '0' "renameFastQs failed. See ${_controlFileBaseForFunction}.failed for details. (project=${_projectName})"
