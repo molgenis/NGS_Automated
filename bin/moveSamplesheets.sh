@@ -223,15 +223,15 @@ do
 	then
 		firstStepOfPipeline="DRAGEN"
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is a labgnkbh samplesheet"
-	elif [[ "${samplesheetChecked}" =~ ^[0-9]+_[a-zA-Z0-9]+_[0-9]{4}_[a-zA-Z0-9]+\.csv$ ]]
+	elif [[ "${sampleSheetName}" =~ ^[0-9]+_[a-zA-Z0-9]+_[0-9]{4}_[a-zA-Z0-9]+\.csv$ ]]
 	then
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an inhouse samplesheet" 
 		firstStepOfPipeline="DRAGEN"
-	elif [[ "${samplesheetChecked}" == "GS_"* ]]
+	elif [[ "${sampleSheetName}" == "GS_"* ]]
 	then
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is GS samplesheet"
 		firstStepOfPipeline=''
-		if [[ "${samplesheetChecked}" == *"-RNA_"* ]]
+		if [[ "${sampleSheetName}" == *"-RNA_"* ]]
 		then
 			log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "The samplesheet is an RNA samplesheet, will push samplesheet to ${TMP_LFS} and ${SCR_LFS}"
 			lfs_dirs=("${TMP_LFS}" "${SCR_LFS}")
