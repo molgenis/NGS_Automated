@@ -131,7 +131,7 @@ function calculateMd5() {
 	if find "${_run}/" -name "*.bam.md5" -print -quit 2>/dev/null | read -r
 	then	
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "running md5deep without recalculating the checksums of the bam"
-		find "${_run}/" ! -name "*.bam" -exec md5deep -j0 -o f -l {} + > "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
+		find "${_run}" -type f ! -name "*.bam" -print0 | xargs -0 -I {} hashit {} -f sum --hash md5 >> "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
 				|| {
 					log4Bash 'ERROR' "${LINENO}" "${FUNCNAME:-main}" "${?}" \
 						"Checksum verification failed. See ${JOB_CONTROLE_FILE_BASE}.failed for details." \
@@ -164,7 +164,7 @@ function calculateMd5() {
 		fi
 	else
 		log4Bash 'TRACE' "${LINENO}" "${FUNCNAME:-main}" '0' "There are no .bam.md5 files in the $(pwd)/${_run} folder, calculating checksums for every file"
-		md5deep -r -j0 -o f -l "${_run}/" > "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
+		hashit "${_run}/" -f sum --hash md5 --overwrite -o "${_run}.md5" 2>> "${JOB_CONTROLE_FILE_BASE}.started" \
 				|| {
 					log4Bash 'ERROR' "${LINENO}" "${FUNCNAME:-main}" "${?}" \
 						"Checksum verification failed. See ${JOB_CONTROLE_FILE_BASE}.failed for details." \
@@ -283,7 +283,7 @@ thereShallBeOnlyOne "${lockFile}"
 log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME:-main}" '0' "Successfully got exclusive access to lock file ${lockFile} ..."
 log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME:-main}" '0' "Log files will be written to ${TMP_ROOT_DIR}/logs ..."
 
-module load "hashdeep/${HASHDEEP_VERSION}" || log4Bash 'FATAL' "${LINENO}" "${FUNCNAME:-main}" "${?}" 'Failed to load hashdeep module.'
+module load "${HASHIT_VERSION}" || log4Bash 'FATAL' "${LINENO}" "${FUNCNAME:-main}" "${?}" 'Failed to load hashit module.'
 log4Bash 'DEBUG' "${LINENO}" "${FUNCNAME:-main}" '0' "$(module list)"
 
 readarray -t projects < <(find "${TMP_ROOT_DIR}/projects/${pipeline}/" -maxdepth 1 -mindepth 1 -type d -name "[!.]*" | sed -e "s|^${TMP_ROOT_DIR}/projects/${pipeline}/||")
